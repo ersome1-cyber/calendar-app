@@ -1,0 +1,28 @@
+# Calendar
+
+A zero-dependency calendar + task app. Plain HTML/CSS/JS — no build step, no install.
+
+## Run it
+
+Open `index.html` directly in any browser, **or** serve the folder:
+
+```powershell
+py -m http.server 5173 --directory calendar-app
+# then open http://localhost:5173
+```
+
+Data is saved in the browser's localStorage (per browser, per origin).
+
+## Features
+
+- **Views** — Month, Week, and Day (week/day have a time grid with a "now" line; click an empty slot to create an event at that time).
+- **Events** — date, start/end time, color, notes. Untimed events appear in the all-day row.
+- **Tasks** — can be undated (they live in the sidebar Inbox), dated, or dated + timed (they appear on the calendar with a check circle).
+- **Repeats** — events and tasks can repeat daily, weekly, monthly, or yearly, with any interval (e.g. every 2 weeks), specific weekdays for weekly repeats, and an optional end date. Monthly and yearly repeats can be pinned to a position instead of a date — choose "a weekday of the month…" in the **On** dropdown and pick any week (1st/2nd/3rd/4th/last) and any weekday, e.g. "the 3rd Friday of every month", "the last Saturday every 2 months", "the 4th Thursday of November each year". A live summary line shows the rule in plain English as you build it. Repeating tasks are checked off per occurrence.
+- Click any chip to edit or delete it. Click a day number to jump to that day.
+
+## Files
+
+- `index.html` — page structure and the editor modal
+- `styles.css` — styling (light + dark via `prefers-color-scheme`)
+- `app.js` — state, localStorage persistence, recurrence engine (`occursOn`), and all three views

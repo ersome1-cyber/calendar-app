@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calendar</title>
+<meta name="theme-color" content="#4f6df5">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📅</text></svg>">
+<link rel="stylesheet" href="styles.css?v=4">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="brand-icon">📅</span>Calendar</div>
+  <div class="toolbar">
+    <button class="btn" id="todayBtn">Today</button>
+    <div class="nav-btns">
+      <button class="btn icon" id="prevBtn" title="Previous">‹</button>
+      <button class="btn icon" id="nextBtn" title="Next">›</button>
+    </div>
+    <h1 id="periodLabel"></h1>
+  </div>
+  <div class="topbar-right">
+    <div class="view-switch" id="viewSwitch">
+      <button data-view="month">Month</button>
+      <button data-view="week">Week</button>
+      <button data-view="day">Day</button>
+    </div>
+    <button class="btn primary" id="newEventBtn">＋ Event</button>
+    <button class="btn primary alt" id="newTaskBtn">＋ Task</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <h2>Tasks</h2>
+    <form id="quickAdd" autocomplete="off">
+      <input id="quickAddInput" type="text" placeholder="Add a task, press Enter…">
+    </form>
+    <div class="side-section">
+      <h3>Inbox <span class="hint">no date</span></h3>
+      <ul class="task-list" id="inboxList"></ul>
+    </div>
+    <div class="side-section">
+      <h3>Today</h3>
+      <ul class="task-list" id="todayList"></ul>
+    </div>
+  </aside>
+  <main class="main" id="calRoot"></main>
+</div>
+
+<div class="overlay hidden" id="overlay">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="type-switch" id="typeSwitch">
+        <button type="button" data-type="event">Event</button>
+        <button type="button" data-type="task">Task</button>
+      </div>
+      <span class="modal-title hidden" id="modalTitle"></span>
+      <button class="btn icon" id="closeModalBtn" title="Close">×</button>
+    </div>
+    <form id="itemForm" autocomplete="off">
+      <input type="text" id="fTitle" placeholder="Add title" required>
+      <div class="frow">
+        <label>Date<input type="date" id="fDate"></label>
+        <label id="startWrap"><span id="startLabel">Start</span><input type="time" id="fStart"></label>
+        <label id="endWrap">End<input type="time" id="fEnd"></label>
+      </div>
+      <div class="frow">
+        <label>Repeat
+          <select id="fFreq">
+            <option value="">Does not repeat</option>
+            <option value="day">Daily</option>
+            <option value="week">Weekly</option>
+            <option value="month">Monthly</option>
+            <option value="year">Yearly</option>
+          </select>
+        </label>
+        <label id="intervalWrap" class="hidden">Every
+          <span class="interval-line">
+            <input type="number" id="fInterval" min="1" max="99" value="1">
+            <span id="unitLabel">weeks</span>
+          </span>
+        </label>
+        <label id="monthModeWrap" class="hidden">On<select id="fMonthMode"></select></label>
+        <label id="nthWrap" class="hidden">Week
+          <select id="fNth">
+            <option value="1">1st</option>
+            <option value="2">2nd</option>
+            <option value="3">3rd</option>
+            <option value="4">4th</option>
+            <option value="-1">last</option>
+          </select>
+        </label>
+        <label id="nthWdWrap" class="hidden">Day
+          <select id="fNthWeekday">
+            <option value="0">Sunday</option>
+            <option value="1">Monday</option>
+            <option value="2">Tuesday</option>
+            <option value="3">Wednesday</option>
+            <option value="4">Thursday</option>
+            <option value="5">Friday</option>
+            <option value="6">Saturday</option>
+          </select>
+        </label>
+        <label id="untilWrap" class="hidden">Ends<input type="date" id="fUntil"></label>
+      </div>
+      <div class="weekday-picker hidden" id="weekdayPicker"></div>
+      <div class="repeat-summary hidden" id="repeatSummary"></div>
+      <div class="color-row" id="colorRow"></div>
+      <textarea id="fNotes" placeholder="Notes" rows="2"></textarea>
+      <div class="modal-foot">
+        <button type="button" class="btn danger hidden" id="deleteBtn">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" id="cancelBtn">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="app.js?v=4"></script>
+<script>
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
