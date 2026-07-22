@@ -1,6 +1,7 @@
-// Service worker: network-first with cache fallback, so the app always picks up
-// new code when online but still opens instantly (and fully offline) otherwise.
-const CACHE = 'calendar-app-v1';
+// Service worker for offline support.
+// - Page loads (navigations): network-first so updates always arrive; cached shell when offline.
+// - Assets: cache-first (they carry ?v= version stamps), refreshed in the background.
+const CACHE = 'calendar-app-v2';
 const ASSETS = ['./', './index.html', './styles.css?v=4', './app.js?v=4', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -16,17 +17,24 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
-  if(e.request.method !== 'GET') return;
+  const req = e.request;
+  if(req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
+
+  if(req.mode === 'navigate'){
+    e.respondWith(fetch(req).catch(() => caches.match('./index.html')));
+    return;
+  }
+
   e.respondWith(
-    fetch(e.request)
-      .then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy));
+    caches.match(req).then(hit => {
+      const fresh = fetch(req).then(res => {
+        if(res.ok){
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put(req, copy));
+        }
         return res;
-      })
-      .catch(() =>
-        caches.match(e.request, { ignoreSearch: true })
-          .then(hit => hit || caches.match('./index.html'))
-      )
+      }).catch(() => null);
+      return hit || fresh.then(res => res || caches.match(req, { ignoreSearch: true }));
+    })
   );
 });
