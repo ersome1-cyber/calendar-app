@@ -50,6 +50,10 @@ function load(){
       const d = JSON.parse(raw);
       state.events = Array.isArray(d.events) ? d.events : [];
       state.tasks = Array.isArray(d.tasks) ? d.tasks : [];
+      // Migration: tasks completed before completion timestamps existed start their 24 h now.
+      state.tasks.forEach(t => {
+        if(t.done && !t.recur && typeof t.completedAt !== 'number') t.completedAt = Date.now();
+      });
     }
   } catch(e){ console.warn('Could not load saved data', e); }
 }
@@ -123,9 +127,14 @@ function timeSort(field){
     return a.title.localeCompare(b.title);
   };
 }
+// Undated tasks live in the Inbox until completed, then move to the Completed list.
+function isArchived(t){ return !t.recur && !t.date && !!t.done; }
 function eventsOn(key){ return state.events.filter(e => occursOn(e, key)).sort(timeSort('start')); }
 function tasksOn(key){ return state.tasks.filter(t => t.date && occursOn(t, key)).sort(timeSort('time')); }
-function inboxTasks(){ return state.tasks.filter(t => !t.date); }
+function inboxTasks(){ return state.tasks.filter(t => !t.date && !isArchived(t)); }
+function archivedTasks(){
+  return state.tasks.filter(isArchived).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+}
 function taskDoneOn(t, key){ return t.recur ? !!(t.completions && t.completions[key]) : !!t.done; }
 function toggleTask(t, key){
   if(t.recur){
@@ -133,6 +142,7 @@ function toggleTask(t, key){
     if(t.completions[key]) delete t.completions[key]; else t.completions[key] = true;
   } else {
     t.done = !t.done;
+    if(t.done) t.completedAt = Date.now(); else delete t.completedAt;
   }
   save();
   render();
@@ -282,16 +292,29 @@ function timeGridHTML(days){
 }
 
 /* ============ sidebar ============ */
+function completedItemHTML(t){
+  const when = typeof t.completedAt === 'number' ? new Date(t.completedAt) : null;
+  const meta = when ? `Done ${MONTHS_S[when.getMonth()]} ${when.getDate()}, ${when.getFullYear()}` : 'Done';
+  return `<li class="side-task done" data-edit="task" data-id="${t.id}" style="--c:${t.color || '#0ca678'}">` +
+    `<button type="button" class="tick" data-toggle="${t.id}" title="Mark not done (restores the task)">✓</button>` +
+    `<div class="st-body"><div class="st-title">${esc(t.title)}</div>` +
+    `<div class="st-meta">${meta}</div></div></li>`;
+}
+
 function renderSidebar(){
   const tKey = todayKey();
   const inbox = inboxTasks();
   const today = tasksOn(tKey);
+  const completed = archivedTasks();
   $('#inboxList').innerHTML = inbox.length
     ? inbox.map(t => sideItemHTML(t, tKey)).join('')
     : '<li class="empty">No unscheduled tasks</li>';
   $('#todayList').innerHTML = today.length
     ? today.map(t => sideItemHTML(t, tKey)).join('')
     : '<li class="empty">Nothing due today</li>';
+  $('#completedList').innerHTML = completed.length
+    ? completed.map(completedItemHTML).join('')
+    : '<li class="empty">Nothing archived yet</li>';
 }
 
 /* ============ toolbar / render ============ */
