@@ -8,7 +8,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📅</text></svg>">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="photo.css?v=8">
 </head>
 <body>
 
@@ -28,6 +29,7 @@
       <button data-view="week">Week</button>
       <button data-view="day">Day</button>
     </div>
+    <button class="btn icon" id="notifyBtn" title="Reminders">🔔</button>
     <button class="btn primary" id="newEventBtn">＋ Event</button>
     <button class="btn primary alt" id="newTaskBtn">＋ Task</button>
   </div>
@@ -115,6 +117,10 @@
       <div class="repeat-summary hidden" id="repeatSummary"></div>
       <div class="color-row" id="colorRow"></div>
       <textarea id="fNotes" placeholder="Notes" rows="2"></textarea>
+      <div class="photo-field hidden" id="photoField">
+        <div class="pf-head">Photos</div>
+        <div class="pf-body" id="pfBody"></div>
+      </div>
       <div class="modal-foot">
         <button type="button" class="btn danger hidden" id="deleteBtn">Delete</button>
         <span class="spacer"></span>
@@ -125,7 +131,68 @@
   </div>
 </div>
 
-<script src="app.js?v=6"></script>
+<!-- ============ SnapTask annotate overlay ============ -->
+<div class="hidden" id="photoEditor">
+  <div class="pe-top">
+    <button class="pe-iconbtn" id="peBack" title="Cancel" aria-label="Cancel">‹</button>
+    <h2>Photo</h2>
+    <button class="pe-textbtn" id="peDone">Done</button>
+  </div>
+
+  <div class="pe-picker" id="pePicker">
+    <div class="pe-picker-inner">
+      <div class="pe-art">🖼️</div>
+      <h3>Add a photo</h3>
+      <p class="pe-muted">Take a new picture or choose one from your phone.</p>
+      <div class="pe-picker-actions">
+        <label class="pe-btn primary">📷 Take photo
+          <input id="peCamera" type="file" accept="image/*" capture="environment" hidden></label>
+        <label class="pe-btn ghost">🖼️ Choose photo
+          <input id="peGallery" type="file" accept="image/*" hidden></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="pe-stage" id="peStage" hidden>
+    <div class="pe-wrap" id="peWrap">
+      <canvas id="peBg"></canvas>
+      <canvas id="peDraw"></canvas>
+    </div>
+  </div>
+
+  <div class="pe-toolbar" id="peToolbar" hidden>
+    <div class="pe-row">
+      <button class="pe-tool on" data-tool="pen"    title="Pen">✏️</button>
+      <button class="pe-tool"    data-tool="marker" title="Highlighter">🖊️</button>
+      <button class="pe-tool"    data-tool="text"   title="Text">🅰️</button>
+      <button class="pe-tool"    data-tool="arrow"  title="Arrow">↗️</button>
+      <button class="pe-tool"    data-tool="eraser" title="Eraser">🩹</button>
+      <span class="pe-spacer"></span>
+      <button class="pe-tool" id="peUndo"  title="Undo">↩︎</button>
+      <button class="pe-tool" id="peClear" title="Clear all marks">🗑️</button>
+    </div>
+    <div class="pe-row">
+      <button class="pe-swatch on" style="--sc:#ef4444" data-color="#ef4444"></button>
+      <button class="pe-swatch" style="--sc:#f59e0b" data-color="#f59e0b"></button>
+      <button class="pe-swatch" style="--sc:#22c55e" data-color="#22c55e"></button>
+      <button class="pe-swatch" style="--sc:#3b82f6" data-color="#3b82f6"></button>
+      <button class="pe-swatch" style="--sc:#a855f7" data-color="#a855f7"></button>
+      <button class="pe-swatch" style="--sc:#111827" data-color="#111827"></button>
+      <button class="pe-swatch" style="--sc:#ffffff" data-color="#ffffff"></button>
+      <span class="pe-spacer"></span>
+      <input id="peSize" class="pe-size" type="range" min="2" max="72" value="8" aria-label="Brush / text size">
+    </div>
+    <div class="pe-row" id="peTextbar" hidden>
+      <input id="peText" class="pe-textinput" placeholder="Type a label, then tap the photo…" maxlength="120">
+    </div>
+  </div>
+
+  <div class="pe-toast" id="peToast" hidden></div>
+</div>
+
+<script src="editor.js?v=8"></script>
+<script src="photo.js?v=8"></script>
+<script src="app.js?v=8"></script>
 <script>
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').catch(() => {});

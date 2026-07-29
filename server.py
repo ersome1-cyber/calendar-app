@@ -3,7 +3,7 @@ so edits to the app always show up on refresh."""
 import http.server
 import os
 
-PORT = 5173
+PORT = int(os.environ.get('PORT', 5173))
 
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):

@@ -1,0 +1,101 @@
+/* photo.css — task photo section in the modal + the full-screen annotate overlay.
+   All overlay rules are scoped under #photoEditor so they can't collide with the
+   calendar's own .toolbar / .btn / etc. */
+
+/* ---------- photo field inside the task modal ---------- */
+.photo-field { display: flex; flex-direction: column; gap: 8px; }
+.pf-head { font-size: 11.5px; font-weight: 600; color: var(--text-dim); }
+.pf-body { display: flex; flex-direction: column; gap: 8px; }
+.pf-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pf-item { position: relative; }
+.pf-item .pf-thumb { width: 64px; height: 64px; }
+.pf-x {
+  position: absolute; top: -7px; right: -7px;
+  width: 20px; height: 20px; padding: 0;
+  border: 0; border-radius: 50%;
+  background: var(--danger); color: #fff;
+  font-size: 13px; line-height: 1; cursor: pointer;
+}
+.pf-add {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 14px; border: 1px dashed var(--line); border-radius: 9px;
+  background: var(--bg); color: var(--text-dim); font-weight: 600;
+}
+.pf-add:hover { background: var(--cell-hover); color: var(--text); }
+.pf-thumb {
+  width: 76px; height: 76px; object-fit: cover; border-radius: 9px;
+  border: 1px solid var(--line); cursor: pointer; flex: 0 0 auto;
+}
+.pf-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* photo indicator on calendar chips + sidebar tasks */
+.chip .c-cam, .side-task .c-cam { font-size: 11px; opacity: .85; margin-left: 2px; }
+.side-task .st-thumb {
+  width: 30px; height: 30px; border-radius: 6px; object-fit: cover;
+  border: 1px solid var(--line); flex: 0 0 auto; margin-left: auto;
+}
+
+/* ---------- annotate overlay ---------- */
+#photoEditor {
+  position: fixed; inset: 0; z-index: 60;
+  background: #0f172a; color: #e2e8f0;
+  display: flex; flex-direction: column;
+  font: 14px/1.4 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+#photoEditor .pe-top {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; background: #1e293b; border-bottom: 1px solid #334155;
+}
+#photoEditor .pe-top h2 { flex: 1; font-size: 16px; margin: 0; font-weight: 600; text-align: center; }
+#photoEditor .pe-iconbtn {
+  border: none; background: #334155; color: #e2e8f0;
+  width: 40px; height: 40px; border-radius: 11px; font-size: 20px; display: grid; place-items: center;
+}
+#photoEditor .pe-textbtn { border: none; background: none; color: #60a5fa; font-size: 16px; font-weight: 700; padding: 8px 6px; }
+
+#photoEditor .pe-picker { flex: 1; display: grid; place-items: center; padding: 24px; }
+#photoEditor .pe-picker-inner { text-align: center; max-width: 340px; width: 100%; }
+#photoEditor .pe-art { font-size: 60px; }
+#photoEditor .pe-picker h3 { margin: 8px 0 4px; font-size: 18px; }
+#photoEditor .pe-muted { color: #94a3b8; }
+#photoEditor .pe-picker-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 22px; }
+#photoEditor .pe-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: none; border-radius: 14px; padding: 16px; font-size: 16px; font-weight: 600;
+  background: #334155; color: #e2e8f0; cursor: pointer;
+}
+#photoEditor .pe-btn.primary { background: #3b82f6; color: #fff; }
+#photoEditor .pe-btn.ghost { background: transparent; border: 1px solid #334155; }
+
+#photoEditor .pe-stage { flex: 1; overflow: auto; display: grid; place-items: center; background: #000; padding: 10px; }
+#photoEditor .pe-wrap { position: relative; line-height: 0; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+#photoEditor .pe-wrap canvas { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+#photoEditor #peDraw { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
+
+#photoEditor .pe-toolbar {
+  background: #1e293b; border-top: 1px solid #334155;
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 10px;
+}
+#photoEditor .pe-row { display: flex; align-items: center; gap: 8px; }
+#photoEditor .pe-spacer { flex: 1; }
+#photoEditor .pe-tool {
+  border: 1px solid transparent; background: #334155; color: #e2e8f0;
+  width: 44px; height: 44px; border-radius: 12px; font-size: 20px; display: grid; place-items: center;
+}
+#photoEditor .pe-tool.on { border-color: #3b82f6; background: #1d3a6b; }
+#photoEditor .pe-swatch {
+  width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent;
+  background: var(--sc); padding: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
+}
+#photoEditor .pe-swatch.on { border-color: #e2e8f0; transform: scale(1.08); }
+#photoEditor .pe-size { flex: 0 0 130px; accent-color: #3b82f6; }
+#photoEditor .pe-textinput {
+  flex: 1; background: #334155; border: 1px solid #475569; color: #e2e8f0;
+  border-radius: 12px; padding: 12px; font-size: 16px;
+}
+#photoEditor .pe-toast {
+  position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%);
+  background: #e2e8f0; color: #0f172a; padding: 10px 18px; border-radius: 999px;
+  font-weight: 600; z-index: 70;
+}
+#photoEditor .pe-toast[hidden] { display: none; }

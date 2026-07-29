@@ -73,6 +73,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn.danger { background: transparent; border-color: var(--danger); color: var(--danger); }
 .btn.danger:hover { background: var(--danger); color: #fff; }
 
+#notifyBtn.off { opacity: 0.45; filter: grayscale(1); }
+
 .view-switch { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .view-switch button { background: transparent; border: 0; padding: 6px 14px; color: var(--text-dim); }
 .view-switch button + button { border-left: 1px solid var(--line); }

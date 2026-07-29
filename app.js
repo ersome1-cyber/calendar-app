@@ -54,6 +54,10 @@ function load(){
       state.tasks.forEach(t => {
         if(t.done && !t.recur && typeof t.completedAt !== 'number') t.completedAt = Date.now();
       });
+      // Migration: single-photo era items get a photo count.
+      state.tasks.concat(state.events).forEach(it => {
+        if(it.hasPhoto && typeof it.photoCount !== 'number') it.photoCount = 1;
+      });
     }
   } catch(e){ console.warn('Could not load saved data', e); }
 }
@@ -149,19 +153,25 @@ function toggleTask(t, key){
 }
 
 /* ============ chip / list-item html ============ */
+function photoBadge(it){
+  const n = it.photoCount != null ? it.photoCount : (it.hasPhoto ? 1 : 0);
+  return n ? `<span class="c-cam">📷${n > 1 ? n : ''}</span>` : '';
+}
+
 function chipHTML(kind, item, key){
   const color = item.color || EVENT_COLORS[0];
   const rep = item.recur ? '<span class="rep">↻</span>' : '';
   const tip = esc(item.title) + (item.recur ? ' — ' + esc(recurLabel(item.recur)) : '');
   if(kind === 'event'){
     const t = item.start ? `<span class="c-time">${fmtTime(item.start)}</span>` : '';
-    return `<div class="chip event" data-edit="event" data-id="${item.id}" style="--c:${color}" title="${tip}">${t}<span class="c-title">${esc(item.title)}</span>${rep}</div>`;
+    return `<div class="chip event" data-edit="event" data-id="${item.id}" style="--c:${color}" title="${tip}">${t}<span class="c-title">${esc(item.title)}</span>${photoBadge(item)}${rep}</div>`;
   }
   const done = taskDoneOn(item, key);
   const t = item.time ? `<span class="c-time">${fmtTime(item.time)}</span>` : '';
+  const cam = photoBadge(item);
   return `<div class="chip task${done ? ' done' : ''}" data-edit="task" data-id="${item.id}" style="--c:${color}" title="${tip}">` +
     `<button type="button" class="tick" data-toggle="${item.id}" data-date="${key}" title="Mark ${done ? 'not done' : 'done'}">${done ? '✓' : ''}</button>` +
-    `${t}<span class="c-title">${esc(item.title)}</span>${rep}</div>`;
+    `${t}<span class="c-title">${esc(item.title)}</span>${cam}${rep}</div>`;
 }
 
 function sideItemHTML(t, key){
@@ -171,9 +181,10 @@ function sideItemHTML(t, key){
     t.time ? fmtTime(t.time) : '',
     t.recur ? recurLabel(t.recur) : '',
   ].filter(Boolean).join(' · ');
+  const cam = photoBadge(t) ? ' ' + photoBadge(t) : '';
   return `<li class="side-task${done ? ' done' : ''}" data-edit="task" data-id="${t.id}" style="--c:${t.color || '#0ca678'}">` +
     `<button type="button" class="tick" data-toggle="${t.id}" data-date="${key}">${done ? '✓' : ''}</button>` +
-    `<div class="st-body"><div class="st-title">${esc(t.title)}</div>${meta ? `<div class="st-meta">${esc(meta)}</div>` : ''}</div></li>`;
+    `<div class="st-body"><div class="st-title">${esc(t.title)}${cam}</div>${meta ? `<div class="st-meta">${esc(meta)}</div>` : ''}</div></li>`;
 }
 
 /* ============ month view ============ */
@@ -493,6 +504,12 @@ function openModal(type, preset = {}, item = null){
   updateRepeatSummary();
   renderWeekdayPicker();
   renderColorRow();
+
+  // Photo section — both tasks and events can carry photos.
+  $('#photoField').classList.remove('hidden');
+  $('#pfBody').innerHTML = '';
+  PhotoAttach.beginModal(item).then(renderPhotoField);
+
   $('#overlay').classList.remove('hidden');
   $('#fTitle').focus();
 }
@@ -502,7 +519,25 @@ function closeModal(){
   editing = null;
 }
 
-function saveFromForm(){
+// Render the modal's Photo section: a strip of thumbnails plus an Add button.
+function renderPhotoField(){
+  const body = $('#pfBody');
+  const thumbs = PhotoAttach.thumbs();
+  let html = '<div class="pf-strip">';
+  for(const t of thumbs){
+    html += `<div class="pf-item">` +
+      `<img class="pf-thumb" data-pi="${t.index}" src="${t.url}" alt="photo ${t.index + 1}" title="Tap to annotate">` +
+      `<button type="button" class="pf-x" data-prm="${t.index}" title="Remove this photo">×</button></div>`;
+  }
+  html += `<button type="button" class="pf-add" id="pfAdd">📷 Add photo</button></div>`;
+  if(thumbs.length){
+    html += `<div class="pf-actions"><button type="button" class="btn" id="pfShare">↗ Share</button></div>`;
+  }
+  body.innerHTML = html;
+  body.querySelectorAll('img.pf-thumb').forEach(img => { img.onload = () => URL.revokeObjectURL(img.src); });
+}
+
+async function saveFromForm(){
   const title = $('#fTitle').value.trim();
   if(!title) return;
   const date = $('#fDate').value || null;
@@ -517,10 +552,14 @@ function saveFromForm(){
   if(modalType === 'event'){
     const it = editing || { id: uid() };
     Object.assign(it, { title, date, start: $('#fStart').value || null, end: $('#fEnd').value || null, notes, color: selectedColor, recur });
+    it.photoCount = await PhotoAttach.commit(it.id);
+    it.hasPhoto = it.photoCount > 0;
     if(!editing) state.events.push(it);
   } else {
     const it = editing || { id: uid(), done: false, completions: {} };
     Object.assign(it, { title, date, time: $('#fStart').value || null, notes, color: selectedColor, recur });
+    it.photoCount = await PhotoAttach.commit(it.id);
+    it.hasPhoto = it.photoCount > 0;
     if(!editing) state.tasks.push(it);
   }
   save();
@@ -534,14 +573,117 @@ function deleteEditing(){
   if(!confirm(msg)) return;
   if(modalType === 'event') state.events = state.events.filter(e => e.id !== editing.id);
   else state.tasks = state.tasks.filter(t => t.id !== editing.id);
+  PhotoAttach.deletePhotos(editing.id);
   save();
   closeModal();
   render();
 }
 
+/* ============ reminders (30 minutes before timed items) ============ */
+const NOTIFY_PREF = 'calendar-app-notify';
+const NOTIFIED_KEY = 'calendar-app-notified';
+const REMIND_BEFORE_MIN = 30;
+
+function notifySupported(){ return typeof Notification !== 'undefined'; }
+function notifyEnabled(){
+  return notifySupported() && Notification.permission === 'granted' && localStorage.getItem(NOTIFY_PREF) === '1';
+}
+
+function syncNotifyBtn(){
+  const b = $('#notifyBtn');
+  if(!notifySupported()){ b.classList.add('hidden'); return; }
+  const on = notifyEnabled();
+  b.classList.toggle('off', !on);
+  b.title = on
+    ? `Reminders on — you'll be notified ${REMIND_BEFORE_MIN} min before timed events and tasks. Click to turn off.`
+    : `Turn on reminders (${REMIND_BEFORE_MIN} min before timed events and tasks)`;
+}
+
+async function toggleNotify(){
+  if(!notifySupported()) return;
+  if(notifyEnabled()){
+    localStorage.setItem(NOTIFY_PREF, '0');
+  } else {
+    const perm = await Notification.requestPermission();
+    if(perm === 'granted'){
+      localStorage.setItem(NOTIFY_PREF, '1');
+      showNote('Reminders on', `You'll be notified ${REMIND_BEFORE_MIN} minutes before timed events and tasks while the app is open.`, 'reminders-on');
+      checkReminders();
+    } else {
+      alert('Notifications are blocked for this app. Allow them in your browser\'s site settings to use reminders.');
+    }
+  }
+  syncNotifyBtn();
+}
+
+function showNote(title, body, tag){
+  const opts = { body, tag, icon: 'icon-192.png', badge: 'icon-192.png' };
+  const fallback = () => { try { new Notification(title, opts); } catch(e){} };
+  if(navigator.serviceWorker){
+    navigator.serviceWorker.getRegistration()
+      .then(reg => { if(reg && reg.showNotification) reg.showNotification(title, opts); else fallback(); })
+      .catch(fallback);
+  } else fallback();
+}
+
+function loadNotified(){
+  try { return JSON.parse(localStorage.getItem(NOTIFIED_KEY)) || {}; } catch(e){ return {}; }
+}
+
+function checkReminders(){
+  if(!notifyEnabled()) return;
+  const key = todayKey();
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const notified = loadNotified();
+  let dirty = false;
+
+  const consider = (item, timeStr, kind) => {
+    if(!timeStr) return;
+    const lead = toMin(timeStr) - nowMin;
+    if(lead <= 0 || lead > REMIND_BEFORE_MIN) return;
+    const nk = `${item.id}:${key}`;
+    if(notified[nk]) return;
+    showNote(item.title, `${kind === 'event' ? 'Starts' : 'Due'} at ${fmtTime(timeStr)} — in ${lead} min`, nk);
+    notified[nk] = Date.now();
+    dirty = true;
+  };
+
+  eventsOn(key).forEach(e => consider(e, e.start, 'event'));
+  tasksOn(key).forEach(t => { if(!taskDoneOn(t, key)) consider(t, t.time, 'task'); });
+
+  // prune old dedupe entries
+  const cutoff = Date.now() - 2 * 86400000;
+  for(const k of Object.keys(notified)){
+    if(notified[k] < cutoff){ delete notified[k]; dirty = true; }
+  }
+  if(dirty) localStorage.setItem(NOTIFIED_KEY, JSON.stringify(notified));
+}
+
 /* ============ wiring ============ */
 function init(){
   load();
+  PhotoAttach.init(renderPhotoField);
+
+  $('#notifyBtn').addEventListener('click', toggleNotify);
+  syncNotifyBtn();
+  setInterval(checkReminders, 30 * 1000);
+  setTimeout(checkReminders, 2000);
+
+  // Photo section buttons (delegated — the section's contents are re-rendered).
+  $('#photoField').addEventListener('click', e => {
+    const rm = e.target.closest('[data-prm]');
+    const thumb = e.target.closest('[data-pi]');
+    if(rm){
+      PhotoAttach.removeAt(Number(rm.dataset.prm));
+    } else if(thumb){
+      PhotoAttach.edit(Number(thumb.dataset.pi));
+    } else if(e.target.closest('#pfAdd')){
+      PhotoAttach.add();
+    } else if(e.target.closest('#pfShare')){
+      PhotoAttach.shareItem({ id: editing && editing.id, title: $('#fTitle').value.trim(), notes: $('#fNotes').value.trim() });
+    }
+  });
 
   $('#todayBtn').addEventListener('click', () => { state.cursor = todayKey(); savedScroll = null; render(); });
   $('#prevBtn').addEventListener('click', () => navigate(-1));
@@ -610,7 +752,11 @@ function init(){
   // Modal controls
   $('#typeSwitch').addEventListener('click', e => {
     const b = e.target.closest('button[data-type]');
-    if(b && !editing){ modalType = b.dataset.type; selectedColor = modalType === 'task' ? '#0ca678' : EVENT_COLORS[0]; syncTypeUI(); renderColorRow(); }
+    if(b && !editing){
+      modalType = b.dataset.type;
+      selectedColor = modalType === 'task' ? '#0ca678' : EVENT_COLORS[0];
+      syncTypeUI(); renderColorRow();
+    }
   });
   $('#fFreq').addEventListener('change', () => {
     if($('#fFreq').value === 'week' && !weekdaysSel.size){
