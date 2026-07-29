@@ -63,6 +63,34 @@ function load(){
 }
 function save(){
   localStorage.setItem(STORE_KEY, JSON.stringify({ events: state.events, tasks: state.tasks }));
+  // Mirror into IndexedDB so the service worker can check reminders while the app is closed.
+  kvSet('state', { events: state.events, tasks: state.tasks }).catch(() => {});
+}
+
+/* Small IndexedDB key-value store shared with the service worker. */
+const KV_DB = 'calendar-sync', KV_STORE = 'kv';
+function kvOpen(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(KV_DB, 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore(KV_STORE); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function kvGet(k){
+  return kvOpen().then(db => new Promise((res, rej) => {
+    const r = db.transaction(KV_STORE).objectStore(KV_STORE).get(k);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+}
+function kvSet(k, v){
+  return kvOpen().then(db => new Promise((res, rej) => {
+    const t = db.transaction(KV_STORE, 'readwrite');
+    t.objectStore(KV_STORE).put(v, k);
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+  }));
 }
 
 /* ============ recurrence ============ */
@@ -581,7 +609,6 @@ function deleteEditing(){
 
 /* ============ reminders (30 minutes before timed items) ============ */
 const NOTIFY_PREF = 'calendar-app-notify';
-const NOTIFIED_KEY = 'calendar-app-notified';
 const REMIND_BEFORE_MIN = 30;
 
 function notifySupported(){ return typeof Notification !== 'undefined'; }
@@ -599,15 +626,34 @@ function syncNotifyBtn(){
     : `Turn on reminders (${REMIND_BEFORE_MIN} min before timed events and tasks)`;
 }
 
+// Best-effort closed-app reminders: Android wakes the installed PWA's service
+// worker a few times a day for a registered periodic sync.
+async function setupPeriodicSync(){
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    if(!('periodicSync' in reg)) return 'unsupported';
+    await reg.periodicSync.register('calendar-reminders', { minInterval: 60 * 60 * 1000 });
+    return 'registered';
+  } catch(e){ return 'unavailable'; }
+}
+async function teardownPeriodicSync(){
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    if('periodicSync' in reg) await reg.periodicSync.unregister('calendar-reminders');
+  } catch(e){}
+}
+
 async function toggleNotify(){
   if(!notifySupported()) return;
   if(notifyEnabled()){
     localStorage.setItem(NOTIFY_PREF, '0');
+    teardownPeriodicSync();
   } else {
     const perm = await Notification.requestPermission();
     if(perm === 'granted'){
       localStorage.setItem(NOTIFY_PREF, '1');
-      showNote('Reminders on', `You'll be notified ${REMIND_BEFORE_MIN} minutes before timed events and tasks while the app is open.`, 'reminders-on');
+      showNote('Reminders on', `You'll be notified ${REMIND_BEFORE_MIN} minutes before timed events and tasks.`, 'reminders-on');
+      setupPeriodicSync();
       checkReminders();
     } else {
       alert('Notifications are blocked for this app. Allow them in your browser\'s site settings to use reminders.');
@@ -626,16 +672,14 @@ function showNote(title, body, tag){
   } else fallback();
 }
 
-function loadNotified(){
-  try { return JSON.parse(localStorage.getItem(NOTIFIED_KEY)) || {}; } catch(e){ return {}; }
-}
-
-function checkReminders(){
+async function checkReminders(){
   if(!notifyEnabled()) return;
   const key = todayKey();
   const now = new Date();
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const notified = loadNotified();
+  // Dedupe map lives in IndexedDB, shared with the service worker, so the
+  // page and background checks never notify twice for the same occurrence.
+  const notified = (await kvGet('notified').catch(() => null)) || {};
   let dirty = false;
 
   const consider = (item, timeStr, kind) => {
@@ -657,7 +701,7 @@ function checkReminders(){
   for(const k of Object.keys(notified)){
     if(notified[k] < cutoff){ delete notified[k]; dirty = true; }
   }
-  if(dirty) localStorage.setItem(NOTIFIED_KEY, JSON.stringify(notified));
+  if(dirty) await kvSet('notified', notified).catch(() => {});
 }
 
 /* ============ wiring ============ */
@@ -669,6 +713,11 @@ function init(){
   syncNotifyBtn();
   setInterval(checkReminders, 30 * 1000);
   setTimeout(checkReminders, 2000);
+  // Coming back to the app is a natural moment to catch up on due reminders.
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) checkReminders(); });
+  // Seed the service worker's mirror and keep background checks registered.
+  kvSet('state', { events: state.events, tasks: state.tasks }).catch(() => {});
+  if(notifyEnabled()) setupPeriodicSync();
 
   // Photo section buttons (delegated — the section's contents are re-rendered).
   $('#photoField').addEventListener('click', e => {
