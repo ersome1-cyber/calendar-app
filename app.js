@@ -558,9 +558,6 @@ function renderPhotoField(){
       `<button type="button" class="pf-x" data-prm="${t.index}" title="Remove this photo">×</button></div>`;
   }
   html += `<button type="button" class="pf-add" id="pfAdd">📷 Add photo</button></div>`;
-  if(thumbs.length){
-    html += `<div class="pf-actions"><button type="button" class="btn" id="pfShare">↗ Share</button></div>`;
-  }
   body.innerHTML = html;
   body.querySelectorAll('img.pf-thumb').forEach(img => { img.onload = () => URL.revokeObjectURL(img.src); });
 }
@@ -593,6 +590,34 @@ async function saveFromForm(){
   save();
   closeModal();
   render();
+}
+
+// Human-readable summary of the open modal's item, for sharing via text/email.
+function shareTextForModal(){
+  const lines = [];
+  const date = $('#fDate').value;
+  const start = $('#fStart').value;
+  const end = $('#fEnd').value;
+  if(date){
+    const d = fromKey(date);
+    let when = `${DOW[d.getDay()]}, ${MONTHS_S[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+    if(start) when += ` · ${fmtTime(start)}${modalType === 'event' && end ? ' – ' + fmtTime(end) : ''}`;
+    lines.push(when);
+  } else if(start){
+    lines.push(fmtTime(start));
+  }
+  const recur = buildRecurFromForm(date || null);
+  if(recur) lines.push(recurLabel(recur));
+  const notes = $('#fNotes').value.trim();
+  if(notes) lines.push(notes);
+  return lines.join('\n');
+}
+
+function shareCurrentItem(){
+  const title = $('#fTitle').value.trim();
+  if(!title){ alert('Give the item a title first.'); return; }
+  const text = [title, shareTextForModal()].filter(Boolean).join('\n');
+  PhotoAttach.shareItem({ id: editing && editing.id, title }, text);
 }
 
 function deleteEditing(){
@@ -729,8 +754,6 @@ function init(){
       PhotoAttach.edit(Number(thumb.dataset.pi));
     } else if(e.target.closest('#pfAdd')){
       PhotoAttach.add();
-    } else if(e.target.closest('#pfShare')){
-      PhotoAttach.shareItem({ id: editing && editing.id, title: $('#fTitle').value.trim(), notes: $('#fNotes').value.trim() });
     }
   });
 
@@ -845,6 +868,7 @@ function init(){
   $('#cancelBtn').addEventListener('click', closeModal);
   $('#closeModalBtn').addEventListener('click', closeModal);
   $('#deleteBtn').addEventListener('click', deleteEditing);
+  $('#shareBtn').addEventListener('click', shareCurrentItem);
   $('#overlay').addEventListener('click', e => { if(e.target === $('#overlay')) closeModal(); });
   document.addEventListener('keydown', e => {
     if(e.key === 'Escape' && !$('#overlay').classList.contains('hidden')) closeModal();

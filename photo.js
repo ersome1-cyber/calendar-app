@@ -194,24 +194,35 @@
 
     async deletePhotos(itemId) { await Store.replaceOwner(itemId, []); },
 
-    async shareItem(item) {
+    /** Share an item's details (text) and photos via the native share sheet;
+        falls back to an email draft + photo downloads where there is none. */
+    async shareItem(item, text) {
       const list = drafts.length ? drafts : await Store.byOwner(item.id || '');
-      if (!list.length) { toast('No photos to share'); return; }
-      const base = (item.title || 'item').replace(/[^\w\-]+/g, '_').slice(0, 40);
+      const title = item.title || 'Calendar item';
+      const body = text || [item.title, item.notes].filter(Boolean).join('\n');
+      const base = (item.title || 'item').replace(/[^\w\-]+/g, '_').slice(0, 40) || 'photo';
       const files = list.map((r, i) =>
         new File([r.image], `${base}${list.length > 1 ? '-' + (i + 1) : ''}.jpg`, { type: 'image/jpeg' }));
-      const text = [item.title, item.notes].filter(Boolean).join('\n');
-      if (navigator.canShare && navigator.canShare({ files })) {
-        try { await navigator.share({ files, title: item.title || 'Photos', text }); return; }
+
+      // Native share sheet (Android/iOS): user picks Messages, Gmail, etc.
+      if (files.length && navigator.canShare && navigator.canShare({ files })) {
+        try { await navigator.share({ files, title, text: body }); return; }
         catch (e) { if (e && e.name === 'AbortError') return; }
       }
+      if (navigator.share) {
+        try { await navigator.share({ title, text: body }); return; }
+        catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+
+      // Fallback: download the photos, then open an email draft with the text.
       files.forEach(f => {
         const url = URL.createObjectURL(f);
         const a = document.createElement('a');
         a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
       });
-      toast('Sharing not supported here — image(s) downloaded');
+      window.location.href = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+      toast(files.length ? 'Email draft opened — attach the downloaded photo(s)' : 'Email draft opened');
     },
   };
 
