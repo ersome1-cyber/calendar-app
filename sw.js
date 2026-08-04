@@ -1,8 +1,8 @@
 // Service worker for offline support.
 // - Page loads (navigations): network-first so updates always arrive; cached shell when offline.
 // - Assets: cache-first (they carry ?v= version stamps), refreshed in the background.
-const CACHE = 'calendar-app-v8';
-const ASSETS = ['./', './index.html', './styles.css?v=10', './photo.css?v=10', './app.js?v=10', './editor.js?v=10', './photo.js?v=10', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'calendar-app-v9';
+const ASSETS = ['./', './index.html', './styles.css?v=11', './photo.css?v=11', './app.js?v=11', './editor.js?v=11', './photo.js?v=11', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

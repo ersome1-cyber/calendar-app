@@ -355,9 +355,53 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .modal-foot { display: flex; align-items: center; gap: 8px; }
 .modal-foot .spacer { flex: 1; }
 
-/* ---------- responsive ---------- */
+/* ---------- responsive: phone layout with bottom tabs ---------- */
+.mobile-tabs {
+  display: none;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+  gap: 8px;
+  flex: none;
+}
+.mobile-tabs button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  padding: 8px 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.mobile-tabs button.active { background: var(--accent); color: #fff; }
+
 @media (max-width: 820px) {
-  .layout { flex-direction: column; overflow-y: auto; }
-  .sidebar { width: auto; border-right: 0; border-bottom: 1px solid var(--line); max-height: 40vh; }
-  .main { min-height: 60vh; }
+  body { height: 100vh; height: 100dvh; }
+
+  /* compact top bar */
+  .topbar { gap: 8px; padding: 6px 8px; }
+  .brand { display: none; }
+  .toolbar { min-width: 0; gap: 6px; }
+  .toolbar h1 { font-size: 14.5px; }
+  .btn { padding: 5px 9px; font-size: 13px; }
+  .btn.icon { padding: 4px 8px; }
+  .view-switch button { padding: 5px 9px; font-size: 12.5px; }
+  .topbar-right { gap: 6px; margin-left: auto; }
+
+  /* one pane at a time, switched by the bottom tabs — no page scrolling */
+  .mobile-tabs { display: flex; }
+  .sidebar { display: none; }
+  body.tab-tasks .sidebar { display: block; width: 100%; border-right: 0; }
+  body.tab-tasks .main { display: none; }
+  .main { padding: 6px; }
+
+  /* denser month grid so a full month fits the screen */
+  .cell { padding: 2px; }
+  .daynum { width: 20px; height: 20px; font-size: 11px; }
+  .cell-head { justify-content: flex-start; }
+  .cell-items { gap: 1px; margin-top: 1px; }
+  .chip { font-size: 10px; padding: 1px 4px; gap: 3px; border-radius: 4px; }
+  .chip .tick { width: 11px; height: 11px; font-size: 8px; border-width: 1.5px; }
+  .dow { padding: 4px 2px; font-size: 9.5px; letter-spacing: 0.02em; }
 }

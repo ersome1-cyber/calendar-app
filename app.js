@@ -757,6 +757,14 @@ function init(){
     }
   });
 
+  // Phone bottom tabs: switch between the calendar pane and the tasks pane.
+  $('#mobileTabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-tab]');
+    if(!b) return;
+    document.body.classList.toggle('tab-tasks', b.dataset.tab === 'tasks');
+    document.querySelectorAll('#mobileTabs button').forEach(x => x.classList.toggle('active', x === b));
+  });
+
   $('#todayBtn').addEventListener('click', () => { state.cursor = todayKey(); savedScroll = null; render(); });
   $('#prevBtn').addEventListener('click', () => navigate(-1));
   $('#nextBtn').addEventListener('click', () => navigate(1));
